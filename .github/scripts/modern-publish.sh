@@ -12,11 +12,12 @@ curl -fsSL "https://github.com/$UPSTREAM/releases/download/latest/smarttube_stab
 export NAME TAG BASE_URL
 python3 .github/scripts/modern-feed.py
 
-gh release create "$TAG" apks/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+# No --target: GitHub refuses it when workflows have been changed since the start of the build
+gh release create "$TAG" apks/*.apk --repo "$GITHUB_REPOSITORY" \
   --title "SmartTube Modern $NAME" --notes-file notes.md
 
 # The feed goes last. The app never sees a version that isn't uploaded yet.
 gh release view "$FEED_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
-  gh release create "$FEED_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+  gh release create "$FEED_TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
     --title "Update feed" --notes "The app reads this file to find updates. Download the app from the latest release instead."
 gh release upload "$FEED_TAG" "$FEED_FILE" --repo "$GITHUB_REPOSITORY" --clobber

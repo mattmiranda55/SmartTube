@@ -46,4 +46,4 @@ with open(os.environ["FEED_FILE"], "w", encoding="utf-8") as f:
     json.dump(feed, f, ensure_ascii=False, indent=2)
 with open("notes.md", "w", encoding="utf-8") as f:
     f.write("\n".join(f"- {line}" for line in changelog))
-    f.write(f"\n\nBased on [SmartTube {upstream_tag}](https://github.com/{os.environ['UPSTREAM']}/releases/tag/{upstream_tag}).\n")
+    f.write(f"\n\nBased on [SmartTube {upstream_tag}](https://github.com/{os.environ['UPSTREAM']}/releases/tag/{upstream_tag}), built from {os.environ.get('GITHUB_SHA', '')}.\n")
