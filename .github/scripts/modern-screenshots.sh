@@ -33,7 +33,7 @@ key DPAD_DOWN DPAD_DOWN;           shot 15-home 6
 
 # Other sections: Shorts, Gaming
 key DPAD_DOWN DPAD_DOWN;           shot 16-shorts 10
-key DPAD_RIGHT DPAD_RIGHT;         shot 17-shorts-content
+key DPAD_RIGHT DPAD_RIGHT;         shot 17-shorts-content 4
 times 4 DPAD_LEFT
 times 7 DPAD_DOWN;                 shot 18-gaming 10
 key DPAD_RIGHT DPAD_RIGHT;         shot 19-gaming-content
