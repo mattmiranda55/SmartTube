@@ -6,25 +6,43 @@ mkdir -p shots
 
 shot() { sleep "${2:-2}"; adb exec-out screencap -p > "shots/$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 0.7; done; }
+times() { for _ in $(seq 1 "$1"); do key "$2"; done; }
 
 adb install -r apks/*_x86.apk || exit 1
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LEANBACK_LAUNCHER 1
+
+# Music opens first when there is no account
 shot 01-start 25
-key DPAD_LEFT;                          shot 02-sidebar-open
-key DPAD_UP DPAD_UP DPAD_UP DPAD_UP;    shot 03-sidebar-top
-key DPAD_DOWN DPAD_DOWN DPAD_DOWN;      shot 04-sidebar-second-item 8
-for _ in $(seq 1 18); do key DPAD_DOWN; done
-shot 05-sidebar-bottom 6
-key DPAD_RIGHT;                         shot 06-settings
-key DPAD_LEFT;                          shot 07-back-to-settings-item
-for _ in $(seq 1 22); do key DPAD_UP; done
-key DPAD_DOWN DPAD_DOWN;                shot 08-first-item 8
-key DPAD_RIGHT;                         shot 09-content 8
-key DPAD_RIGHT;                         shot 10-second-card
-key DPAD_DOWN;                          shot 11-second-row 4
-key DPAD_UP DPAD_UP;                    shot 12-search-bar
-key BACK;                               shot 13-back-key
+key DPAD_RIGHT;                    shot 02-second-card
+key DPAD_RIGHT DPAD_RIGHT;         shot 03-fourth-card
+key DPAD_DOWN;                     shot 04-second-row 4
+key DPAD_DOWN;                     shot 05-third-row 4
+key DPAD_UP DPAD_UP;               shot 06-first-row-again
+key DPAD_UP;                       shot 07-search-bar
+key DPAD_DOWN;                     shot 08-below-search-bar
+times 4 DPAD_LEFT;                 shot 09-sidebar-open
+
+# Sidebar: last item, settings, then back to the top
+times 10 DPAD_DOWN;                shot 10-sidebar-settings 5
+key DPAD_RIGHT;                    shot 11-settings
+key DPAD_LEFT;                     shot 12-back-to-settings-item
+key DPAD_UP;                       shot 13-above-settings
+times 20 DPAD_UP;                  shot 14-account
+key DPAD_DOWN DPAD_DOWN;           shot 15-home 6
+
+# Other sections: Shorts, Gaming
+key DPAD_DOWN DPAD_DOWN;           shot 16-shorts 10
+key DPAD_RIGHT DPAD_RIGHT;         shot 17-shorts-content
+times 4 DPAD_LEFT
+times 7 DPAD_DOWN;                 shot 18-gaming 10
+key DPAD_RIGHT DPAD_RIGHT;         shot 19-gaming-content
+key BACK;                          shot 20-back-key
+
+# Channel page
+adb shell am start -a android.intent.action.VIEW -d "https://www.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ" "$PKG"
+shot 21-channel 15
+key DPAD_DOWN DPAD_RIGHT;          shot 22-channel-second-card
 
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml shots/ui.xml
 adb logcat -d > shots/logcat.txt

@@ -180,6 +180,7 @@ public class HomeCardPresenter extends VideoCardPresenter {
         title.setTextColor(ContextCompat.getColor(context, R.color.home_text));
 
         content.setTextSize(TypedValue.COMPLEX_UNIT_PX, context.getResources().getDimension(R.dimen.home_card_content_size));
+        content.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL)); // condensed by default
         content.setTextColor(ContextCompat.getColor(context, R.color.home_text_secondary));
 
         int titleLines = isCardMultilineTitleEnabled(context) ? 2 : 1;

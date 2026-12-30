@@ -70,7 +70,15 @@ public class SidebarItemView extends FrameLayout {
         params.setMarginStart(res.getDimensionPixelSize(R.dimen.home_sidebar_label_start));
         addView(mLabel, params);
 
+        updateLabel();
         updateColors();
+    }
+
+    /**
+     * The strip is a bit wider than the icon. Don't show the first letter there.
+     */
+    private void updateLabel() {
+        mLabel.setAlpha(mIsOpen ? 1 : 0);
     }
 
     /**
@@ -111,6 +119,7 @@ public class SidebarItemView extends FrameLayout {
 
         mIsOpen = isOpen;
         mIsCurrent = isCurrent;
+        updateLabel();
         updateColors();
     }
 

@@ -205,16 +205,39 @@ public class SidebarView extends LinearLayout implements AccountChangeListener, 
         return next != null ? next : focused;
     }
 
-    private View focusList(boolean isFirst) {
-        int count = mHost.getSections().size();
-        int settings = mHost.getSettingsPosition();
-        int position = isFirst ? 0 : count - 1;
-
-        if (position == settings) { // it isn't focusable inside the list
-            position += isFirst ? 1 : -1;
+    /**
+     * @return true if there is nothing to focus further in the list
+     */
+    boolean isListEdge(int direction) {
+        if (mHost == null) {
+            return false;
         }
 
-        if (position < 0 || position >= count) {
+        int position = mList.getSelectedPosition();
+
+        return (direction == FOCUS_UP && position <= getFirstListPosition())
+                || (direction == FOCUS_DOWN && position >= getLastListPosition());
+    }
+
+    private int getFirstListPosition() {
+        // Settings aren't focusable inside the list
+        return mHost.getSettingsPosition() == 0 ? 1 : 0;
+    }
+
+    int getLastListPosition() {
+        if (mHost == null) {
+            return -1;
+        }
+
+        int last = mHost.getSections().size() - 1;
+
+        return mHost.getSettingsPosition() == last ? last - 1 : last;
+    }
+
+    private View focusList(boolean isFirst) {
+        int position = isFirst ? getFirstListPosition() : getLastListPosition();
+
+        if (position < 0 || position >= mHost.getSections().size()) {
             return null;
         }
 

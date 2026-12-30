@@ -13,4 +13,7 @@
     <color name="home_accent">#D92626</color>
     <color name="home_badge">#D1000000</color>
     <color name="home_tag">#3A3A3A</color>
+
+    <!-- Overrides leanback. Messages like "sign in" should have the same background as videos. -->
+    <color name="lb_error_background_color_translucent">#00000000</color>
 </resources>

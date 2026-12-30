@@ -1387,7 +1387,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     }
 
     void updateTitleViewVisibility() {
-        if (!mShowingHeaders) {
+        if (!mShowingHeaders || mHeadersOverlayEnabled) {
             boolean showTitleView;
             if (mIsPageRow && mMainFragmentAdapter != null) {
                 // page fragment case:

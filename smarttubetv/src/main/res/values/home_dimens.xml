@@ -17,7 +17,7 @@
     <!-- Shift of the videos relative to the original layout. Leaves space for the strip. -->
     <dimen name="home_content_margin_start">25dp</dimen>
     <!-- Rises the videos closer to the search bar. The original top space is lb_browse_rows_margin_top. -->
-    <dimen name="home_content_margin_top">-58dp</dimen>
+    <dimen name="home_content_margin_top">-38dp</dimen>
     <dimen name="home_content_padding">56dp</dimen>
 
     <!-- Top bar -->

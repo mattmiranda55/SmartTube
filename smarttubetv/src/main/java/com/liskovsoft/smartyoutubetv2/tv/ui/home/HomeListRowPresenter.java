@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.home;
 
 import androidx.leanback.widget.FocusHighlight;
 import androidx.leanback.widget.ListRowPresenter;
+import androidx.leanback.widget.RowHeaderPresenter;
 
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
@@ -14,5 +15,11 @@ public class HomeListRowPresenter extends ListRowPresenter {
         setSelectEffectEnabled(ViewUtil.ROW_SELECT_EFFECT_ENABLED);
         setShadowEnabled(false);
         enableChildRoundedCorners(false);
+        setHeaderPresenter(new RowHeaderPresenter() {
+            @Override
+            protected void onSelectLevelChanged(ViewHolder holder) {
+                // NOP. Don't dim titles of the rows.
+            }
+        });
     }
 }

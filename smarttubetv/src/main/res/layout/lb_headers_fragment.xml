@@ -24,14 +24,16 @@
         android:layout_height="@dimen/home_sidebar_item_height"
         android:layout_marginBottom="2dp" />
 
-    <androidx.leanback.widget.VerticalGridView
+    <com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarListView
         android:id="@+id/browse_headers"
         style="?attr/headersVerticalGridStyle"
         android:layout_width="@dimen/home_sidebar_width"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:paddingStart="0dp"
+        android:fadingEdgeLength="28dp"
         android:paddingEnd="0dp"
+        android:requiresFadingEdge="vertical"
         android:verticalSpacing="2dp" />
 
     <com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarItemView
