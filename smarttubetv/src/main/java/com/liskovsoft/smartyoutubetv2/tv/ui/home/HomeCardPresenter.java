@@ -196,12 +196,33 @@ public class HomeCardPresenter extends VideoCardPresenter {
         info.setBackgroundColor(Color.TRANSPARENT);
         info.setPadding(0, top, 0, bottom);
 
+        title.setIncludeFontPadding(false);
+        title.setPadding(0, 0, 0, 0);
+        content.setIncludeFontPadding(false);
+        content.setPadding(0, dp(context, 4), 0, 0);
+
         // All cards of the row should have the same height
         ViewGroup.LayoutParams params = info.getLayoutParams();
-        params.height = top + bottom + dp(context, 6)
-                + titleLines * title.getLineHeight()
-                + contentLines * content.getLineHeight();
+        params.height = top + bottom + dp(context, 2)
+                + measureHeight(title, titleLines)
+                + measureHeight(content, contentLines);
         info.setLayoutParams(params);
+    }
+
+    /**
+     * Real height of the view, including margins and paddings, when all lines are used
+     */
+    private static int measureHeight(TextView view, int lines) {
+        int unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+
+        view.setText(lines > 1 ? "A\nA" : "A");
+        view.measure(unspecified, unspecified);
+        int height = view.getMeasuredHeight();
+        view.setText(null);
+
+        MarginLayoutParams params = (MarginLayoutParams) view.getLayoutParams();
+
+        return height + params.topMargin + params.bottomMargin;
     }
 
     private static int dp(Context context, int value) {
