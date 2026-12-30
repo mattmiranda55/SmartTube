@@ -725,6 +725,8 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     boolean mCanShowHeaders = true;
     private int mContainerListMarginStart;
     private int mContainerListAlignTop;
+    // MOD: headers cover the content instead of moving it
+    private boolean mHeadersOverlayEnabled;
     private boolean mMainFragmentScaleEnabled = true;
     OnItemViewSelectedListener mExternalOnItemViewSelectedListener;
     private OnItemViewClickedListener mOnItemViewClickedListener;
@@ -1086,6 +1088,14 @@ public class BrowseSupportFragment extends BaseSupportFragment {
             }
             if (DEBUG) Log.v(TAG, "onFocusSearch focused " + focused + " + direction " + direction);
 
+            // MOD: headers may contain other focusable views besides the list
+            if (mHeadersOverlayEnabled) {
+                View nextFocus = onHeadersFocusSearch(focused, direction);
+                if (nextFocus != null) {
+                    return nextFocus;
+                }
+            }
+
             if (getTitleView() != null && focused != getTitleView()
                     && direction == View.FOCUS_UP) {
                 return getTitleView();
@@ -1093,7 +1103,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
             if (getTitleView() != null && getTitleView().hasFocus()
                     && direction == View.FOCUS_DOWN) {
                 return mCanShowHeaders && mShowingHeaders
-                        ? mHeadersSupportFragment.getVerticalGridView() : mMainFragment.getView();
+                        ? getHeadersFocusView() : mMainFragment.getView();
             }
 
             boolean isRtl = ViewCompat.getLayoutDirection(focused)
@@ -1104,7 +1114,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
                 if (isVerticalScrolling() || mShowingHeaders || !isHeadersDataReady()) {
                     return focused;
                 }
-                return mHeadersSupportFragment.getVerticalGridView();
+                return getHeadersFocusView();
             } else if (direction == towardEnd) {
                 if (isVerticalScrolling()) {
                     return focused;
@@ -1136,8 +1146,8 @@ public class BrowseSupportFragment extends BaseSupportFragment {
             // Make sure not changing focus when requestFocus() is called.
             if (mCanShowHeaders && mShowingHeaders) {
                 if (mHeadersSupportFragment != null && mHeadersSupportFragment.getView() != null
-                        && mHeadersSupportFragment.getView().requestFocus(
-                                direction, previouslyFocusedRect)) {
+                        && (mHeadersOverlayEnabled ? getHeadersFocusView() : mHeadersSupportFragment.getView())
+                                .requestFocus(direction, previouslyFocusedRect)) {
                     return true;
                 }
             }
@@ -1355,7 +1365,12 @@ public class BrowseSupportFragment extends BaseSupportFragment {
                     mHeadersSupportFragment.onTransitionEnd();
                     if (mShowingHeaders) {
                         VerticalGridView headerGridView = mHeadersSupportFragment.getVerticalGridView();
-                        if (headerGridView != null && !headerGridView.hasFocus()) {
+                        if (mHeadersOverlayEnabled) {
+                            View headersView = mHeadersSupportFragment.getView();
+                            if (headersView != null && !headersView.hasFocus()) {
+                                getHeadersFocusView().requestFocus();
+                            }
+                        } else if (headerGridView != null && !headerGridView.hasFocus()) {
                             headerGridView.requestFocus();
                         }
                     }
@@ -1446,7 +1461,44 @@ public class BrowseSupportFragment extends BaseSupportFragment {
         }
     }
 
+    /**
+     * MOD: headers stay on the screen all the time and cover the content when opened.<br/>
+     * The content keeps its position and size.
+     */
+    protected final void setHeadersOverlayEnabled(boolean enabled) {
+        mHeadersOverlayEnabled = enabled;
+    }
+
+    /**
+     * MOD: opens or closes the headers. Runs inside of the headers transition, so bounds and
+     * visibility changes are animated.
+     */
+    protected void onHeadersOverlayChanged(boolean open) {
+    }
+
+    /**
+     * MOD: the view that gets the focus when the user moves to the headers
+     */
+    protected View getHeadersFocusView() {
+        return mHeadersSupportFragment.getVerticalGridView();
+    }
+
+    /**
+     * MOD: moves the focus between the views of the headers
+     * @return null to proceed with the default behavior
+     */
+    protected View onHeadersFocusSearch(View focused, int direction) {
+        return null;
+    }
+
     private void setHeadersOnScreen(boolean onScreen) {
+        if (mHeadersOverlayEnabled) {
+            if (mHeadersSupportFragment != null && mHeadersSupportFragment.getView() != null) {
+                onHeadersOverlayChanged(onScreen);
+            }
+            return;
+        }
+
         MarginLayoutParams lp;
         View containerList;
         containerList = mHeadersSupportFragment.getView();
@@ -1457,12 +1509,18 @@ public class BrowseSupportFragment extends BaseSupportFragment {
 
     void showHeaders(boolean show) {
         if (DEBUG) Log.v(TAG, "showHeaders " + show);
-        mHeadersSupportFragment.setHeadersEnabled(show);
+        mHeadersSupportFragment.setHeadersEnabled(show || mHeadersOverlayEnabled);
         setHeadersOnScreen(show);
         expandMainFragment(!show);
     }
 
     private void expandMainFragment(boolean expand) {
+        if (mHeadersOverlayEnabled) {
+            mMainFragmentAdapter.setExpand(true);
+            setMainFragmentAlignment();
+            return;
+        }
+
         MarginLayoutParams params = (MarginLayoutParams) mScaleFrameLayout.getLayoutParams();
         params.setMarginStart(!expand ? mContainerListMarginStart : 0);
         mScaleFrameLayout.setLayoutParams(params);
@@ -1668,7 +1726,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
 
         if (mCanShowHeaders && mShowingHeaders && mHeadersSupportFragment != null
                 && mHeadersSupportFragment.getView() != null) {
-            mHeadersSupportFragment.getView().requestFocus();
+            (mHeadersOverlayEnabled ? getHeadersFocusView() : mHeadersSupportFragment.getView()).requestFocus();
         } else if ((!mCanShowHeaders || !mShowingHeaders) && mMainFragment != null
                 && mMainFragment.getView() != null) {
             mMainFragment.getView().requestFocus();
@@ -1694,7 +1752,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
     }
 
     private void onExpandTransitionStart(boolean expand, final Runnable callback) {
-        if (expand) {
+        if (expand || mHeadersOverlayEnabled) {
             callback.run();
             return;
         }

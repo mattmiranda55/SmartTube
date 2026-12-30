@@ -25,13 +25,13 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.adapter.VideoGroupObjectAdapter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ShortsCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomListRowPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.base.OnItemLongPressedListener;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.interfaces.VideoSection;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.UriBackgroundManager;
+import com.liskovsoft.smartyoutubetv2.tv.ui.home.HomeCardPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.ui.home.HomeListRowPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.lang.ref.WeakReference;
@@ -49,7 +49,8 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private final List<VideoGroup> mPendingUpdates = new ArrayList<>();
     private VideoGroupPresenter mMainPresenter;
     private VideoCardPresenter mCardPresenter;
-    private ShortsCardPresenter mShortsPresenter;
+    private VideoCardPresenter mHeroPresenter;
+    private VideoCardPresenter mShortsPresenter;
     private int mSelectedRowIndex = -1;
     private ChannelHeaderCallback mChannelHeaderCallback;
 
@@ -58,8 +59,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         super.onCreate(savedInstanceState);
         
         mMainPresenter = getMainPresenter();
-        mCardPresenter = new VideoCardPresenter();
-        mShortsPresenter = new ShortsCardPresenter();
+        mCardPresenter = new HomeCardPresenter(HomeCardPresenter.ROW);
+        mHeroPresenter = new HomeCardPresenter(HomeCardPresenter.HERO);
+        mShortsPresenter = new HomeCardPresenter(HomeCardPresenter.ROW_SHORTS);
         mBackgroundManager = ((LeanbackActivity) getActivity()).getBackgroundManager();
 
         setupAdapter();
@@ -90,8 +92,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         }
 
         if (mRowsAdapter == null) {
-            mRowPresenter = new CustomListRowPresenter();
-            mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+            mRowPresenter = new HomeListRowPresenter();
 
             ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
             presenterSelector.addClassPresenter(ListRow.class, mRowPresenter);
@@ -106,6 +107,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         setOnItemViewClickedListener(new ItemViewClickedListener());
         setOnItemViewSelectedListener(new ItemViewSelectedListener());
         mCardPresenter.setOnItemViewLongPressedListener(new ItemViewLongPressedListener());
+        mHeroPresenter.setOnItemViewLongPressedListener(new ItemViewLongPressedListener());
         mShortsPresenter.setOnItemViewLongPressedListener(new ItemViewLongPressedListener());
     }
 
@@ -253,7 +255,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             HeaderItem rowHeader = new HeaderItem(group.getTitle());
             int videoGroupId = group.getId(); // Create unique int from category.
 
-            VideoGroupObjectAdapter videoGroupAdapter = new VideoGroupObjectAdapter(group, group.isShorts() ? mShortsPresenter : mCardPresenter);
+            VideoGroupObjectAdapter videoGroupAdapter = new VideoGroupObjectAdapter(group, getCardPresenter(group));
 
             mVideoGroupAdapters.put(videoGroupId, videoGroupAdapter);
 
@@ -275,6 +277,17 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         }
 
         restorePosition();
+    }
+
+    /**
+     * The first row of the browse sections has larger cards
+     */
+    private VideoCardPresenter getCardPresenter(VideoGroup group) {
+        if (group.isShorts()) {
+            return mShortsPresenter;
+        }
+
+        return this instanceof VideoRowsFragment && mRowsAdapter.size() == 0 ? mHeroPresenter : mCardPresenter;
     }
 
     private void restorePosition() {

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FORK: overrides the layout from the leanback module. See SidebarView. -->
+<com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/browse_headers_root"
+    android:layout_width="@dimen/home_strip_width"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp"
+    android:transitionGroup="true"
+    tools:targetApi="21">
+
+    <com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarItemView
+        android:id="@+id/home_sidebar_account"
+        android:layout_width="@dimen/home_sidebar_width"
+        android:layout_height="40dp"
+        android:layout_marginBottom="6dp" />
+
+    <com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarItemView
+        android:id="@+id/home_sidebar_search"
+        android:layout_width="@dimen/home_sidebar_width"
+        android:layout_height="@dimen/home_sidebar_item_height"
+        android:layout_marginBottom="2dp" />
+
+    <androidx.leanback.widget.VerticalGridView
+        android:id="@+id/browse_headers"
+        style="?attr/headersVerticalGridStyle"
+        android:layout_width="@dimen/home_sidebar_width"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:verticalSpacing="2dp" />
+
+    <com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarItemView
+        android:id="@+id/home_sidebar_settings"
+        android:layout_width="@dimen/home_sidebar_width"
+        android:layout_height="@dimen/home_sidebar_item_height"
+        android:layout_marginTop="6dp"
+        android:visibility="gone" />
+
+    <!-- Expected by the fragment -->
+    <View
+        android:id="@+id/fade_out_edge"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/lb_headers_right_fading"
+        android:visibility="gone" />
+</com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarView>

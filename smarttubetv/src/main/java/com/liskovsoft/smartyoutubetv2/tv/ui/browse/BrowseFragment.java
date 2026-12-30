@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.browse;
 
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -7,6 +8,7 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewGroup.MarginLayoutParams;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -17,10 +19,12 @@ import androidx.leanback.app.HeadersSupportFragment;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ListRowPresenter;
+import androidx.leanback.widget.ObjectAdapter;
 import androidx.leanback.widget.PageRow;
 import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.PresenterSelector;
 import androidx.leanback.widget.TitleHelper;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
@@ -34,8 +38,9 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.common.misc.CrashRestorer;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.IconHeaderItemPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.dialog.ErrorDialogFragment;
+import com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarItemPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.ui.home.SidebarView;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.headers.ExtendedHeadersSupportFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
 
@@ -56,6 +61,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     private boolean mIsFragmentCreated;
     private boolean mFocusOnContent;
     private CrashRestorer mCrashRestorer;
+    private View mScrim;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -96,6 +102,8 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
 
         mProgressBarManager.setRootView((ViewGroup) root);
 
+        setupHomeLayout(root);
+
         return root;
     }
 
@@ -121,6 +129,100 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     public HeadersSupportFragment onCreateHeadersSupportFragment() {
         return new ExtendedHeadersSupportFragment();
     }
+
+    /**
+     * FORK: the strip of icons is always visible. The open sidebar covers and dims the videos.
+     */
+    private void setupHomeLayout(View root) {
+        ViewGroup frame = root.findViewById(R.id.browse_frame);
+        View content = root.findViewById(R.id.browse_container_dock);
+        View videos = root.findViewById(R.id.scale_frame);
+        View sidebar = root.findViewById(R.id.browse_headers_dock);
+
+        MarginLayoutParams contentParams = (MarginLayoutParams) content.getLayoutParams();
+        contentParams.topMargin = getResources().getDimensionPixelOffset(R.dimen.home_content_margin_top);
+        content.setLayoutParams(contentParams);
+
+        MarginLayoutParams videosParams = (MarginLayoutParams) videos.getLayoutParams();
+        videosParams.setMarginStart(getResources().getDimensionPixelSize(R.dimen.home_content_margin_start));
+        videos.setLayoutParams(videosParams);
+
+        mScrim = new View(getContext());
+        mScrim.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.home_scrim));
+        mScrim.setVisibility(View.INVISIBLE);
+        mScrim.setOnClickListener(v -> startHeadersTransitionSafe(false)); // touch screen support
+        mScrim.setFocusable(false);
+        frame.addView(mScrim, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // The space was reserved for the shadow
+        sidebar.setPadding(0, 0, 0, 0);
+        sidebar.bringToFront();
+    }
+
+    private SidebarView getSidebar() {
+        HeadersSupportFragment headers = getHeadersSupportFragment();
+
+        return headers != null ? (SidebarView) headers.getView() : null;
+    }
+
+    @Override
+    protected void onHeadersOverlayChanged(boolean open) {
+        SidebarView sidebar = getSidebar();
+
+        if (sidebar == null) {
+            return;
+        }
+
+        sidebar.attach(mSidebarHost);
+        sidebar.setOpen(open);
+        mScrim.setVisibility(open ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    @Override
+    protected View getHeadersFocusView() {
+        SidebarView sidebar = getSidebar();
+
+        return sidebar != null ? sidebar.getFocusView() : super.getHeadersFocusView();
+    }
+
+    @Override
+    protected View onHeadersFocusSearch(View focused, int direction) {
+        SidebarView sidebar = getSidebar();
+
+        return sidebar != null ? sidebar.moveFocus(focused, direction) : null;
+    }
+
+    private final SidebarView.Host mSidebarHost = new SidebarView.Host() {
+        @Override
+        public ObjectAdapter getSections() {
+            return mSectionRowAdapter;
+        }
+
+        @Override
+        public int getSettingsPosition() {
+            return mSections.containsKey(MediaGroup.TYPE_SETTINGS) ? indexOf(MediaGroup.TYPE_SETTINGS) : -1;
+        }
+
+        @Override
+        public void selectSection(int position) {
+            setSelectedPosition(position, false);
+        }
+
+        @Override
+        public void openSection(int position) {
+            mBrowsePresenter.onSectionFocused(getSectionId(position));
+            startHeadersTransitionSafe(false);
+        }
+
+        @Override
+        public void showSectionMenu(int position) {
+            mBrowsePresenter.onSectionLongPressed(getSectionId(position));
+        }
+
+        private int getSectionId(int position) {
+            return (int) ((PageRow) mSectionRowAdapter.get(position)).getHeaderItem().getId();
+        }
+    };
 
     private void setupEventListeners() {
         getHeadersSupportFragment().setOnHeaderClickedListener(
@@ -188,7 +290,6 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         setHeadersState(HEADERS_ENABLED);
         setHeadersTransitionOnBackEnabled(true);
 
-        int brandColorRes = Helpers.getThemeAttr(getContext(), R.attr.brandColor);
         int brandAccentColorRes = Helpers.getThemeAttr(getContext(), R.attr.brandAccentColor);
 
         updateBadge();
@@ -197,7 +298,9 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         //setTitle(getString(R.string.browse_title));
 
         // Set fastLane (or headers) background color
-        setBrandColor(ContextCompat.getColor(getContext(), brandColorRes));
+        // FORK: SidebarView draws the background by itself
+        setBrandColor(Color.TRANSPARENT);
+        setHeadersOverlayEnabled(true);
 
         // Set search icon color.
         setSearchAffordanceColor(ContextCompat.getColor(getContext(), brandAccentColorRes));
@@ -210,7 +313,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
                 Presenter presenter = mPresenterMap.get(o.hashCode());
 
                 if (presenter == null) {
-                    presenter = new IconHeaderItemPresenter(getHeaderResId(o), getIconUrl(o));
+                    presenter = new SidebarItemPresenter(getHeaderResId(o), getIconUrl(o));
                     mPresenterMap.put(o.hashCode(), presenter);
                 }
 

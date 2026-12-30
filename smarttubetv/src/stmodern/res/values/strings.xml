@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string translatable="false" name="app_name"><![CDATA[SmartTube Modern]]></string>
+    <string translatable="false" name="browse_title"><![CDATA[SmartTube Modern]]></string>
+    <!-- Should match applicationId. Overrides the value from the leanbackassistant module. -->
+    <string translatable="false" name="search_authority">app.smarttube.modern</string>
+    <string translatable="false" name="search_label">SmartTube Modern</string>
+</resources>

@@ -177,6 +177,13 @@ android {
                 abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86'
             }
         }
+        // FORK: redesigned home screen. Has its own id, so it can be installed next to the original app.
+        stmodern {
+            applicationId "app.smarttube.modern"
+            targetSdkVersion project.properties.compileSdkVersion
+            // Other modules don't know about this flavor. Use their stable variant.
+            matchingFallbacks = ['ststable']
+        }
     }
 }
 

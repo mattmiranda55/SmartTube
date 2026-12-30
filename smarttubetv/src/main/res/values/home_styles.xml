@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FORK: styles of the redesigned home screen -->
+<resources>
+    <style name="HomeRowHeaderStyle" parent="Widget.Leanback.Row.Header">
+        <item name="android:textSize">@dimen/home_row_title_size</item>
+        <item name="android:textColor">@color/home_text</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

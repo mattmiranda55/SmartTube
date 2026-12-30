@@ -18,5 +18,9 @@
                                                                        android:id="@+id/browse_title_group"
                                                                        android:layout_width="match_parent"
                                                                        android:layout_height="wrap_content"
+                                                                       android:paddingTop="13dp"
+                                                                       android:paddingBottom="0dp"
+                                                                       android:paddingStart="81dp"
+                                                                       android:paddingEnd="36dp"
                                                                        style="?attr/browseTitleViewStyle" />
 
