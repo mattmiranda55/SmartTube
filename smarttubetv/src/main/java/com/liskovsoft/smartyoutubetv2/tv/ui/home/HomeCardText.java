@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
  * FORK: splits "4K • Channel • 1K views • 1 day ago" into the channel line and the details line
  */
 public final class HomeCardText {
-    private static final Pattern DELIM = Pattern.compile("\\s*" + Video.TERTIARY_TEXT_DELIM + "\\s*");
+    // YouTube sends either "Channel • 1K views • 1 day ago" or "Channel  \\u00A0  1K  \\u00A0  1d ago"
+    private static final Pattern DELIM = Pattern.compile("\\s*(?:" + Video.TERTIARY_TEXT_DELIM + "|\\s{2}\\xA0\\s{2})\\s*");
     private static final Pattern QUALITY = Pattern.compile("[458]K|HDR|HD", Pattern.CASE_INSENSITIVE);
     private static final String JOIN = " " + Video.TERTIARY_TEXT_DELIM + " ";
 

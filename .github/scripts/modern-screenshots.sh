@@ -33,7 +33,7 @@ key DPAD_DOWN DPAD_DOWN;           shot 15-home 6
 
 # Other sections: Shorts, Gaming
 key DPAD_DOWN DPAD_DOWN;           shot 16-shorts 10
-key DPAD_RIGHT DPAD_RIGHT;         shot 17-shorts-content 4
+key DPAD_RIGHT DPAD_RIGHT;         shot 17-shorts-content 6
 times 4 DPAD_LEFT
 times 7 DPAD_DOWN;                 shot 18-gaming 10
 key DPAD_RIGHT DPAD_RIGHT;         shot 19-gaming-content
@@ -56,8 +56,9 @@ adb shell am start -a android.intent.action.VIEW -t application/zip \
   -n "$PKG/com.liskovsoft.smartyoutubetv2.common.misc.BackupReceiverActivity"
 shot 23-restore 5
 key DPAD_CENTER;                   shot 24-restore-confirm 3
-key DPAD_CENTER;                   shot 25-restore-done 1
+key DPAD_DOWN DPAD_CENTER;         shot 25-restore-done 1
 sleep 3
+adb shell pidof "$PKG" && echo "WARNING: the app should close itself after the restore"
 adb shell ls -lR "/sdcard/Android/media/$PKG" > shots/restore-files.txt
 adb shell monkey -p "$PKG" -c android.intent.category.LEANBACK_LAUNCHER 1
 shot 26-after-restore 20

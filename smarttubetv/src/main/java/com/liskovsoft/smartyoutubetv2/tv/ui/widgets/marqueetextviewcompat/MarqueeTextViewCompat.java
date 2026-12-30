@@ -8,6 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.text.Layout;
+import android.text.TextUtils;
 import android.text.TextUtils.TruncateAt;
 import android.util.AttributeSet;
 import android.view.Choreographer;
@@ -272,6 +273,9 @@ public class MarqueeTextViewCompat extends TextView {
 
         // Android 4: Broken grid layout fix
         if (Build.VERSION.SDK_INT <= 19) return;
+
+        // FORK: the scrolling text has only one line. The rest of the text would be lost.
+        if (TextUtils.indexOf(getText(), '\n') != -1) return;
 
         Layout layout = getLayout();
         if (layout == null) return;
