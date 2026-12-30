@@ -183,6 +183,11 @@ android {
             targetSdkVersion project.properties.compileSdkVersion
             // Other modules don't know about this flavor. Use their stable variant.
             matchingFallbacks = ['ststable']
+            // Set by the build on GitHub
+            if (project.hasProperty('modernVersionCode')) {
+                versionCode project.property('modernVersionCode').toInteger()
+                versionName project.property('modernVersionName')
+            }
         }
     }
 }

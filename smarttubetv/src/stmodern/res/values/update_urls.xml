@@ -2,6 +2,6 @@
 <!-- The fork's own update feed. The original feed would bring the original app back. -->
 <resources>
     <string-array name="update_urls">
-        <item>https://github.com/mattmiranda55/SmartTube/releases/download/latest/smarttube_modern.json</item>
+        <item>https://github.com/mattmiranda55/SmartTube/releases/download/modern-feed/smarttube_modern.json</item>
     </string-array>
 </resources>

@@ -1,27 +1,116 @@
 name: Build SmartTube Modern
 
+# push:     builds and tests the app
+# schedule: when the original app has a new stable release, merges it, builds, tests and publishes
+# manual:   same as push, and publishes when asked to
 on:
   push:
     branches: [ "home-redesign" ]
+  schedule:
+    - cron: '17 9,21 * * *'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish as an update'
+        type: boolean
+        default: false
+      notes:
+        description: 'What is new (one line)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: modern-${{ github.ref }}
-  cancel-in-progress: true
+  group: modern-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  UPSTREAM: yuliskov/SmartTube
+  FEED_TAG: modern-feed
+  FEED_FILE: smarttube_modern.json
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
-    env:
-      HAS_SIGNING_KEY: ${{ secrets.SIGNING_KEY != '' }}
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      upstream_tag: ${{ steps.check.outputs.upstream_tag }}
+      build: ${{ steps.check.outputs.build }}
+      publish: ${{ steps.check.outputs.publish }}
+      version_code: ${{ steps.check.outputs.version_code }}
+    steps:
+      - name: Look for a new stable release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.MODERN_KEY != '' }}
+          EVENT: ${{ github.event_name }}
+          WANT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          TAG=$(gh api "repos/$UPSTREAM/releases?per_page=50" \
+            -q '[.[] | select(.draft == false and .prerelease == false and (.tag_name | test("^[0-9]+[.][0-9]+s$")))][0].tag_name')
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+s$ ]] || { echo "No stable release found: '$TAG'"; exit 1; }
+
+          LAST=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$FEED_TAG/$FEED_FILE" 2>/dev/null \
+            | jq -r '.package.upstreamTag // ""' || true)
+
+          BUILD=true
+          PUBLISH=false
+          if [ "$EVENT" = schedule ]; then
+            if [ "$TAG" = "$LAST" ] || [ "$HAS_KEY" != true ]; then BUILD=false; else PUBLISH=true; fi
+          elif [ "$EVENT" = workflow_dispatch ] && [ "$WANT_PUBLISH" = true ]; then
+            [ "$HAS_KEY" = true ] || { echo "The signing key isn't set up"; exit 1; }
+            PUBLISH=true
+          fi
+
+          echo "Latest stable: $TAG, published by us: ${LAST:-nothing}, build: $BUILD, publish: $PUBLISH"
+          {
+            echo "upstream_tag=$TAG"
+            echo "build=$BUILD"
+            echo "publish=$PUBLISH"
+            # Minutes since 1970. Always grows, for updates of the original app and for our own ones.
+            echo "version_code=$(( $(date +%s) / 60 ))"
+          } >> "$GITHUB_OUTPUT"
+
+      # GitHub turns off scheduled workflows after 60 days without commits
+      - name: Keep the schedule alive
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/modern.yml/enable"
+
+  build:
+    needs: check
+    if: ${{ needs.check.outputs.build == 'true' }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The result isn't pushed anywhere. If there is a conflict, the build fails and the last published version stays.
+      - name: Add the latest stable release of the original app
+        env:
+          TAG: ${{ needs.check.outputs.upstream_tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "SmartTube Modern build"
+          git config user.email "build@localhost"
+          git fetch -q --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$TAG:refs/tags/upstream-$TAG"
+          if git merge-base --is-ancestor "upstream-$TAG" HEAD; then
+            echo "$TAG is already included"
+          elif ! git merge --no-edit "upstream-$TAG"; then
+            echo "::error::Changes of $TAG conflict with the redesign: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+            exit 1
+          fi
+          git submodule update --init --recursive
 
       - name: Set up JDK 17
         uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
@@ -30,25 +119,8 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Use the permanent signing key
-        if: ${{ env.HAS_SIGNING_KEY == 'true' }}
-        env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          echo "$SIGNING_KEY" | base64 --decode > "$GITHUB_WORKSPACE/key.jks"
-          {
-            echo "storeFile=$GITHUB_WORKSPACE/key.jks"
-            echo "storePassword=$KEY_STORE_PASSWORD"
-            echo "keyAlias=$KEY_ALIAS"
-            echo "keyPassword=$KEY_PASSWORD"
-          } > keystore.properties
-
-      # Test builds only. The key is thrown away, so every such build needs a clean install.
+      # The permanent key is used in the publish job only. Code of the original app never runs there.
       - name: Use a throwaway signing key
-        if: ${{ env.HAS_SIGNING_KEY != 'true' }}
         run: |
           PASS=$(openssl rand -hex 16)
           keytool -genkeypair -keystore "$GITHUB_WORKSPACE/key.jks" -alias test -keyalg RSA -keysize 2048 \
@@ -61,15 +133,24 @@ jobs:
           } > keystore.properties
 
       - name: Build
+        env:
+          CODE: ${{ needs.check.outputs.version_code }}
         run: |
+          set -euo pipefail
+          BASE=$(sed -n 's/^ *versionName "\([0-9.]*\)".*/\1/p' smarttubetv/build.gradle | head -1)
+          [ -n "$BASE" ] || { echo "Version name not found"; exit 1; }
           chmod +x gradlew
-          ./gradlew assembleStmodernRelease --parallel --build-cache
+          ./gradlew assembleStmodernRelease --parallel --build-cache \
+            "-PmodernVersionCode=$CODE" "-PmodernVersionName=$BASE-m$GITHUB_RUN_NUMBER"
+          echo "$BASE-m$GITHUB_RUN_NUMBER" > smarttubetv/build/outputs/apk/stmodern/release/version.txt
 
       - name: Upload APKs
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: apks
-          path: smarttubetv/build/outputs/apk/stmodern/release/*.apk
+          path: |
+            smarttubetv/build/outputs/apk/stmodern/release/*.apk
+            smarttubetv/build/outputs/apk/stmodern/release/version.txt
           if-no-files-found: error
 
   screenshots:
@@ -79,9 +160,11 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
 
       - name: Download APKs
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: apks
           path: apks
@@ -109,3 +192,46 @@ jobs:
           name: screenshots
           path: shots
           if-no-files-found: warn
+
+  publish:
+    needs: [ check, build, screenshots ]
+    if: ${{ needs.check.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Download APKs
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: apks
+          path: apks
+
+      - name: Sign with the permanent key
+        env:
+          MODERN_KEY: ${{ secrets.MODERN_KEY }}
+          MODERN_KEY_PASSWORD: ${{ secrets.MODERN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/key.p12"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf %s "$MODERN_KEY" | base64 --decode > "$KEY")
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for APK in apks/*.apk; do
+            "$APKSIGNER" sign --ks "$KEY" --ks-type PKCS12 --ks-pass env:MODERN_KEY_PASSWORD "$APK"
+            "$APKSIGNER" verify --print-certs "$APK" | grep 'certificate SHA-256'
+          done
+          rm -f apks/*.idsig
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ needs.check.outputs.version_code }}
+          UPSTREAM_TAG: ${{ needs.check.outputs.upstream_tag }}
+          NOTES: ${{ inputs.notes }}
+        run: bash .github/scripts/modern-publish.sh
