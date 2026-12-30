@@ -171,14 +171,6 @@ public class MarqueeTextViewCompat extends TextView {
     }
 
     @Override
-    public void setTextColor(int color) {
-        super.setTextColor(color);
-        if (mTextView != null) {
-            mTextView.setTextColor(color);
-        }
-    }
-
-    @Override
     public void setTextColor(ColorStateList colors) {
         super.setTextColor(colors);
         if (mTextView != null) {
